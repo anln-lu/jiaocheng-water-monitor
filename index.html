@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交城县饮用水源地保护与风险监测平台</title>
+
+<!-- Leaflet 地图库样式 -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+/* =========================================================
+   一、页面整体样式
+   ========================================================= */
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 0;
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: #07111f;
+    color: #ffffff;
+}
+
+/* ===================== 顶部标题栏 ===================== */
+#title {
+    height: 64px;
+    background: linear-gradient(90deg, #07111f 0%, #0d2340 50%, #07111f 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-bottom: 2px solid #00d8ff;
+    box-shadow: 0 2px 20px rgba(0, 216, 255, 0.25);
+}
+
+#title h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #eafcff;
+    text-shadow: 0 0 10px rgba(0, 216, 255, 0.6);
+}
+
+#system-time {
+    position: absolute;
+    right: 30px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: #9fefff;
+}
+
+/* ===================== 主体布局 ===================== */
+#main {
+    display: flex;
+    height: calc(100vh - 64px);
+}
+
+/* ===================== 左侧地图 ===================== */
+#map-container {
+    flex: 3;
+    position: relative;
+    background: #0a1a2f;
+}
+
+#map {
+    width: 100%;
+    height: 100%;
+}
+
+/* ===================== 图层控制面板 ===================== */
+#sidebar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 1000;
+
+    width: 220px;
+    padding: 14px;
+
+    background: rgba(7, 17, 31, 0.88);
+    backdrop-filter: blur(8px);
+
+    border: 1px solid rgba(0, 216, 255, 0.4);
+    border-radius: 12px;
+
+    box-shadow: 0 0 20px rgba(0, 216, 255, 0.18);
+}
+
+#sidebar h3 {
+    margin: 0 0 10px 0;
+    font-size: 18px;
+    color: #00eaff;
+}
+
+#sidebar label {
+    display: block;
+    margin: 8px 0;
+    font-size: 14px;
+    color: #d9f8ff;
+    cursor: pointer;
+}
+
+#sidebar input[type="checkbox"] {
+    margin-right: 6px;
+}
+
+/* ===================== 右侧监测面板 ===================== */
+#monitor {
+    flex: 1;
+    background: linear-gradient(180deg, #07111f 0%, #0b1f38 100%);
+    padding: 14px;
+    overflow-y: auto;
+    border-left: 2px solid rgba(0, 216, 255, 0.25);
+}
+
+#monitor-title {
+    text-align: center;
+    margin: 0 0 14px 0;
+    font-size: 24px;
+    color: #00eaff;
+    letter-spacing: 2px;
+    text-shadow: 0 0 12px rgba(0, 234, 255, 0.5);
+}
+
+/* ===================== 综合预警灯 ===================== */
+#warning-panel {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 12px;
+    margin-bottom: 14px;
+
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(0, 216, 255, 0.25);
+    border-radius: 12px;
+}
+
+#warning-light {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ffd43b;
+    box-shadow: 0 0 18px #ffd43b;
+}
+
+#warning-title {
+    font-size: 14px;
+    color: #bfefff;
+}
+
+#warning-level {
+    font-size: 18px;
+    font-weight: bold;
+    color: #ffffff;
+    margin-top: 2px;
+}
+
+/* ===================== 监测卡片 ===================== */
+.monitor-section {
+    background: rgba(13, 35, 64, 0.85);
+    border: 1px solid rgba(0, 216, 255, 0.35);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 14px;
+
+    box-shadow:
+        inset 0 0 20px rgba(0, 216, 255, 0.05),
+        0 0 18px rgba(0, 216, 255, 0.08);
+}
+
+.monitor-section h3 {
+    margin: 0 0 10px 0;
+    padding-bottom: 8px;
+    text-align: center;
+    font-size: 18px;
+    color: #7ffcff;
+    border-bottom: 1px solid rgba(0, 216, 255, 0.25);
+}
+
+.metric {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 8px 0;
+    padding: 6px 0;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.metric-name {
+    color: #c9f9ff;
+    font-size: 14px;
+}
+
+.metric-value {
+    font-size: 16px;
+    font-weight: bold;
+    color: #00ffcc;
+    text-shadow: 0 0 8px rgba(0, 255, 204, 0.45);
+}
+
+.status {
+    margin-top: 8px;
+    padding: 6px;
+    text-align: center;
+    font-weight: bold;
+    border-radius: 8px;
+    background: rgba(0, 255, 136, 0.12);
+    color: #66ffb2;
+}
+
+.update-time {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 12px;
+    color: #89b8d9;
+}
+
+/* ===================== 图例 ===================== */
+.legend {
+    line-height: 18px;
+    color: #ffffff;
+    background: rgba(7, 17, 31, 0.9);
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 216, 255, 0.35);
+    box-shadow: 0 0 12px rgba(0, 216, 255, 0.15);
+}
+
+.legend i {
+    width: 18px;
+    height: 18px;
+    float: left;
+    margin-right: 8px;
+    opacity: 0.95;
+}
+
+/* ===================== 滚动条 ===================== */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb {
+    background: rgba(0, 216, 255, 0.35);
+    border-radius: 3px;
+}
+</style>
+</head>
+<body>
+
+<!-- 顶部标题 -->
+<header id="title">
+    <h1>交城县饮用水源地保护与风险监测平台</h1>
+    <div id="system-time"></div>
+</header>
+
+<!-- 主体区域 -->
+<div id="main">
+
+    <!-- 左侧地图 -->
+    <div id="map-container">
+        <div id="map"></div>
+
+        <!-- 图层控制 -->
+        <div id="sidebar">
+            <h3>图层控制</h3>
+            <label><input type="checkbox" id="countryLayer"> 县界</label>
+            <label><input type="checkbox" id="riverLayer"> 河流</label>
+            <label><input type="checkbox" id="waterLayer"> 水库</label>
+            <label><input type="checkbox" id="protectLayer"> 缓冲区保护分级</label>
+            <label><input type="checkbox" id="riskLayer"> 风险评价分级</label>
+            <label><input type="checkbox" id="allLayer"> 综合分级管控</label>
+        </div>
+    </div>
+
+    <!-- 右侧监测面板 -->
+    <div id="monitor">
+        <h2 id="monitor-title">水质实时监测</h2>
+
+        <!-- 综合预警灯 -->
+        <div id="warning-panel">
+            <div id="warning-light"></div>
+            <div>
+                <div id="warning-title">综合风险预警</div>
+                <div id="warning-level">III级 · 中风险</div>
+            </div>
+        </div>
+
+        <!-- 河流水质 -->
+        <div class="monitor-section">
+            <h3>河流水质监测</h3>
+            <div id="river-data"></div>
+            <div class="status">水质良好</div>
+        </div>
+
+        <!-- 水库水质 -->
+        <div class="monitor-section">
+            <h3>水库水质监测</h3>
+            <div id="reservoir-data"></div>
+            <div class="status">运行正常</div>
+        </div>
+
+        <!-- 地下水 -->
+        <div class="monitor-section">
+            <h3>地下水监测</h3>
+            <div id="groundwater-data"></div>
+            <div class="status">监测稳定</div>
+        </div>
+
+        <div class="update-time" id="update-time"></div>
+    </div>
+</div>
+
+<script>
+/* =========================================================
+   一、初始化地图
+   ========================================================= */
+var map = L.map('map').setView([37.0, 112.5], 10);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+/* =========================================================
+   二、颜色配置
+   ========================================================= */
+var protectColors = ['#00008B', '#0000FF', '#008B8B', '#006400']; // 深蓝、蓝、青绿、深绿
+var riskColors    = ['#8B0000', '#FF4500', '#FFFF00', '#00FF00']; // 深红、橙红、黄、绿
+var allColors     = ['#8B0000', '#FF8C00', '#FFFF00', '#32CD32']; // 深红、橙、黄、浅绿
+
+/* =========================================================
+   三、图层变量
+   ========================================================= */
+var countryLayer, riverLayer, waterLayer;
+var protectLayers = [];
+var riskLayer, allLayer;
+var protectLegend, riskLegend, allLegend;
+
+/* =========================================================
+   四、顶部系统时间
+   ========================================================= */
+function updateSystemTime() {
+    var now = new Date();
+    document.getElementById('system-time').innerText = now.toLocaleString('zh-CN');
+}
+updateSystemTime();
+setInterval(updateSystemTime, 1000);
+
+/* =========================================================
+   五、综合风险预警灯
+   ========================================================= */
+function updateWarningLevel() {
+    var levels = [
+        { text: 'IV级 · 低风险',  color: '#00ff88' },
+        { text: 'III级 · 中风险', color: '#ffd43b' },
+        { text: 'II级 · 高风险',  color: '#ff922b' },
+        { text: 'I级 · 极高风险', color: '#ff4d4f' }
+    ];
+
+    var level = levels[Math.floor(Math.random() * levels.length)];
+
+    document.getElementById('warning-level').innerText = level.text;
+
+    var light = document.getElementById('warning-light');
+    light.style.background = level.color;
+    light.style.boxShadow = '0 0 18px ' + level.color;
+}
+updateWarningLevel();
+setInterval(updateWarningLevel, 5000);
+
+/* =========================================================
+   六、动态水质监测
+   ========================================================= */
+function rand(min, max, digits) {
+    digits = digits === undefined ? 1 : digits;
+    return (Math.random() * (max - min) + min).toFixed(digits);
+}
+
+function createMetrics(containerId, data) {
+    var container = document.getElementById(containerId);
+    container.innerHTML = '';
+
+    for (var key in data) {
+        var item = document.createElement('div');
+        item.className = 'metric';
+        item.innerHTML =
+            '<span class="metric-name">' + key + '</span>' +
+            '<span class="metric-value">' + data[key] + '</span>';
+        container.appendChild(item);
+    }
+}
+
+function updateMonitor() {
+    createMetrics('river-data', {
+        'pH值': rand(6.8, 7.8),
+        '浊度': rand(0.5, 3.5) + ' NTU',
+        '溶解氧': rand(5.5, 8.5) + ' mg/L',
+        '高锰酸盐指数': rand(1.2, 4.0) + ' mg/L'
+    });
+
+    createMetrics('reservoir-data', {
+        'pH值': rand(6.9, 7.6),
+        '浊度': rand(0.3, 2.0) + ' NTU',
+        '总磷': rand(0.01, 0.08, 3) + ' mg/L',
+        '叶绿素-a': rand(1.0, 8.0) + ' μg/L'
+    });
+
+    createMetrics('groundwater-data', {
+        'pH值': rand(7.0, 7.8),
+        '总硬度': rand(90, 180, 0) + ' mg/L',
+        '硝酸盐': rand(2.0, 15.0) + ' mg/L',
+        '矿化度': rand(250, 600, 0) + ' mg/L'
+    });
+
+    document.getElementById('update-time').innerText =
+        '最后更新时间：' + new Date().toLocaleString('zh-CN');
+}
+updateMonitor();
+setInterval(updateMonitor, 3000);
+
+/* =========================================================
+   七、GeoJSON 加载函数
+   ========================================================= */
+function loadLayer(path, options, callback) {
+    fetch(path)
+        .then(function(response) {
+            if (!response.ok) {
+                throw new Error('无法加载文件：' + path);
+            }
+            return response.json();
+        })
+        .then(function(data) {
+            var layer = L.geoJSON(data, options);
+            if (callback) callback(layer, data);
+        })
+        .catch(function(error) {
+            console.error(path + ' 加载失败：', error);
+        });
+}
+
+/* =========================================================
+   八、点击查询属性 + 鼠标悬停高亮
+   ========================================================= */
+function bindPopupToLayer(layer) {
+    layer.eachLayer(function(subLayer) {
+        var props = subLayer.feature.properties || {};
+
+        var html = '<div style="min-width:220px">';
+        html += '<h4 style="margin:0 0 8px 0;color:#0b6fa4;">属性信息</h4>';
+
+        for (var key in props) {
+            html += '<b>' + key + '</b>：' + props[key] + '<br>';
+        }
+
+        html += '</div>';
+        subLayer.bindPopup(html);
+
+        if (subLayer.setStyle) {
+            subLayer.on('mouseover', function() {
+                this.setStyle({ weight: 3, fillOpacity: 0.9 });
+            });
+
+            subLayer.on('mouseout', function() {
+                this.setStyle({ weight: 1, fillOpacity: 0.7 });
+            });
+        }
+    });
+}
+
+/* =========================================================
+   九、图例
+   ========================================================= */
+function createLegend(colors, labels, position) {
+    var legend = L.control({ position: position || 'bottomright' });
+
+    legend.onAdd = function() {
+        var div = L.DomUtil.create('div', 'legend');
+        for (var i = 0; i < colors.length; i++) {
+            div.innerHTML +=
+                '<i style="background:' + colors[i] + '"></i>' +
+                labels[i] + '<br>';
+        }
+        return div;
+    };
+
+    return legend;
+}
+
+protectLegend = createLegend(
+    protectColors,
+    ['I级水源核心保护区', 'II级重点保护区', 'III级控制缓冲区', 'IV级一般管控区']
+);
+
+riskLegend = createLegend(
+    riskColors,
+    ['I级极高风险区', 'II级高风险区', 'III级中风险区', 'IV级低风险区']
+);
+
+allLegend = createLegend(
+    allColors,
+    ['核心严控区', '重点防控区', '一般控制区', '常规管理区']
+);
+
+function toggleLegend(current, others) {
+    current.addTo(map);
+    others.forEach(function(legend) {
+        if (legend && legend._map) {
+            map.removeControl(legend);
+        }
+    });
+}
+
+/* =========================================================
+   十、加载各图层
+   ========================================================= */
+
+// 县界（加载完成后自动缩放到研究区）
+loadLayer('json/country.json', {
+    style: {
+        color: '#000000',
+        weight: 2,
+        fillOpacity: 0
+    }
+}, function(layer) {
+    countryLayer = layer;
+    bindPopupToLayer(layer);
+
+    if (layer.getBounds().isValid()) {
+        map.fitBounds(layer.getBounds());
+    }
+});
+
+// 河流
+loadLayer('json/river.json', {
+    style: {
+        color: '#0000FF',
+        weight: 2
+    }
+}, function(layer) {
+    riverLayer = layer;
+    bindPopupToLayer(layer);
+});
+
+// 水库
+loadLayer('json/water.json', {
+    style: {
+        color: '#00BFFF',
+        weight: 1,
+        fillColor: '#00BFFF',
+        fillOpacity: 0.5
+    }
+}, function(layer) {
+    waterLayer = layer;
+    bindPopupToLayer(layer);
+});
+
+// 缓冲区四个等级 protect11 ~ protect14
+['11', '12', '13', '14'].forEach(function(suffix, index) {
+    loadLayer('json/protect' + suffix + '.json', {
+        style: {
+            color: '#000000',
+            weight: 1,
+            fillColor: protectColors[index],
+            fillOpacity: 0.7
+        }
+    }, function(layer) {
+        protectLayers[index] = layer;
+        bindPopupToLayer(layer);
+    });
+});
+
+// 风险评价分级
+loadLayer('json/risk1111.json', {
+    style: function(feature) {
+        var value = feature.properties.gridcode || 1;
+        value = Math.max(1, Math.min(4, value)); // 保证在1~4范围内
+
+        return {
+            color: '#000000',
+            weight: 1,
+            fillColor: riskColors[value - 1],
+            fillOpacity: 0.7
+        };
+    }
+}, function(layer) {
+    riskLayer = layer;
+    bindPopupToLayer(layer);
+});
+
+// 综合分级管控
+loadLayer('json/all1.json', {
+    style: function(feature) {
+        var value = feature.properties.gridcode || 1;
+        value = Math.max(1, Math.min(4, value)); // 保证在1~4范围内
+
+        return {
+            color: '#000000',
+            weight: 1,
+            fillColor: allColors[value - 1],
+            fillOpacity: 0.7
+        };
+    }
+}, function(layer) {
+    allLayer = layer;
+    bindPopupToLayer(layer);
+});
+
+/* =========================================================
+   十一、图层控制事件
+   ========================================================= */
+function toggleSimpleLayer(layer, checked) {
+    if (!layer) return;
+    if (checked) {
+        map.addLayer(layer);
+    } else {
+        map.removeLayer(layer);
+    }
+}
+
+// 县界
+
+document.getElementById('countryLayer').addEventListener('change', function() {
+    toggleSimpleLayer(countryLayer, this.checked);
+});
+
+// 河流
+
+document.getElementById('riverLayer').addEventListener('change', function() {
+    toggleSimpleLayer(riverLayer, this.checked);
+});
+
+// 水库
+
+document.getElementById('waterLayer').addEventListener('change', function() {
+    toggleSimpleLayer(waterLayer, this.checked);
+});
+
+// 缓冲区
+
+document.getElementById('protectLayer').addEventListener('change', function() {
+    if (this.checked) {
+        protectLayers.forEach(function(layer) {
+            if (layer) map.addLayer(layer);
+        });
+        toggleLegend(protectLegend, [riskLegend, allLegend]);
+    } else {
+        protectLayers.forEach(function(layer) {
+            if (layer) map.removeLayer(layer);
+        });
+        if (protectLegend._map) map.removeControl(protectLegend);
+    }
+});
+
+// 风险评价
+
+document.getElementById('riskLayer').addEventListener('change', function() {
+    if (!riskLayer) return;
+
+    if (this.checked) {
+        map.addLayer(riskLayer);
+        toggleLegend(riskLegend, [protectLegend, allLegend]);
+    } else {
+        map.removeLayer(riskLayer);
+        if (riskLegend._map) map.removeControl(riskLegend);
+    }
+});
+
+// 综合分级管控
+
+document.getElementById('allLayer').addEventListener('change', function() {
+    if (!allLayer) return;
+
+    if (this.checked) {
+        map.addLayer(allLayer);
+        toggleLegend(allLegend, [protectLegend, riskLegend]);
+    } else {
+        map.removeLayer(allLayer);
+        if (allLegend._map) map.removeControl(allLegend);
+    }
+});
+</script>
+
+</body>
+</html>
